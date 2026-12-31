@@ -1,4 +1,4 @@
-import { DEFAULT_PARAMS, type Integrator, type Params } from "./physics/doublePendulum";
+import { DEFAULT_PARAMS, type Params } from "./physics/doublePendulum";
 import {
   energyDrift,
   ensembleEnergies,
@@ -8,43 +8,52 @@ import {
   type EnergyDrift,
   type Ensemble,
 } from "./physics/ensemble";
-import { drawEnsemble, makeEnsembleStyle } from "./render/drawEnsemble";
+import { drawEnsemble, makeEnsembleStyle, type EnsembleStyle } from "./render/drawEnsemble";
 import { drawBackground, drawMount, drawPivot, makeView, type View } from "./render/scene";
 import { TrailLayers } from "./render/trailLayers";
 import { FixedStepper } from "./sim/fixedStep";
 import { TrailSet } from "./sim/trailSet";
+import { Controls } from "./ui/controls";
 import { Hud } from "./ui/hud";
+import { needsRestart, normalize, parseSettings, toSearch, type Settings } from "./ui/settings";
 
 const canvas = document.getElementById("stage") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
 
-/** Physics step: 600 Hz, i.e. 10 steps per 60 fps frame. */
+/** Physics step: 600 Hz, i.e. 10 steps per 60 fps frame at 1x speed. */
 const H = 1 / 600;
 
 const params: Params = { ...DEFAULT_PARAMS };
 const stepper = new FixedStepper(H);
 
 // Both bobs start high, so the elbow is bent and the lower arm flips within ~2.5 s.
+// Pendulum i starts at START_THETA1 + spread * i / (count - 1). With the default
+// spread of 1e-6 the two ends split at ~7-8 s and the fan has opened by ~11 s.
 const START_THETA1 = 1.9;
 const START_THETA2 = 2.6;
-const COUNT = 300;
+
 /**
- * Upper angles span [START_THETA1, START_THETA1 + SPREAD]. With 1e-6 the two
- * ends are exactly the earlier magenta/lime pair: they split at ~7-8 s and the
- * whole fan has opened by ~11 s.
+ * Trails: every lower bob sampled every TRAIL_EVERY physics steps (60 sim Hz),
+ * drawn incrementally into about TRAIL_LAYERS fading layers (time slices)
+ * whose size comes from the trail-length setting.
  */
-const SPREAD = 1e-6;
+const TRAIL_EVERY = 10;
+const TRAIL_LAYERS = 10;
+const SAMPLES_PER_SECOND = 1 / (H * TRAIL_EVERY);
 
-const ensemble: Ensemble = makeEnsemble(COUNT, START_THETA1, START_THETA2, SPREAD);
-const style = makeEnsembleStyle(COUNT);
+/** Current settings: from the URL at load, then from the panel and keys. */
+let settings: Settings = parseSettings(location.search);
+
+let ensemble: Ensemble;
+let style: EnsembleStyle;
 /** Each pendulum's energy at t = 0: the baseline the drift readout compares against. */
-let E0 = ensembleEnergies(ensemble, params);
+let E0: Float64Array;
 let drift: EnergyDrift = { max: 0, mean: 0 };
+/** Null when trails are off. */
+let trails: TrailSet | null = null;
+let trailLayers: TrailLayers | null = null;
 
-/** Integrator: RK4 unless the URL says ?method=euler. Press E to switch (restarts the run). */
-let method: Integrator = new URLSearchParams(location.search).get("method") === "euler" ? "euler" : "rk4";
-
-const bob = { x: 0, y: 0 }; // reused so sampling 300 trails allocates nothing
+const bob = { x: 0, y: 0 }; // reused so sampling hundreds of trails allocates nothing
 function lowerBob(i: number): { x: number; y: number } {
   const { theta1: t1, theta2: t2 } = ensemble;
   bob.x = params.L1 * Math.sin(t1[i]) + params.L2 * Math.sin(t2[i]);
@@ -52,17 +61,68 @@ function lowerBob(i: number): { x: number; y: number } {
   return bob;
 }
 
-/**
- * Trails: every lower bob sampled every TRAIL_EVERY physics steps (60 Hz),
- * drawn incrementally into TRAIL_LAYERS layers of TRAIL_SLICE samples each:
- * 10 x 15 samples = 2.5 s of trail, fading in 0.25 s slices.
- */
-const TRAIL_EVERY = 10;
-const TRAIL_LAYERS = 10;
-const TRAIL_SLICE = 15;
-const trails = new TrailSet(COUNT, TRAIL_LAYERS * TRAIL_SLICE);
-const trailLayers = new TrailLayers({ layers: TRAIL_LAYERS, slice: TRAIL_SLICE });
-trails.push(lowerBob);
+let cssW = 0;
+let cssH = 0;
+const currentView = (): View => makeView(cssW, cssH, params.L1 + params.L2);
+
+/** (Re)create the trails for the current trail length, starting from where the bobs are now. */
+function buildTrails(): void {
+  if (settings.trail <= 0) {
+    trails = null;
+    trailLayers = null;
+    return;
+  }
+  // About TRAIL_LAYERS slices, with the layer count flexing so layers x slice
+  // matches the requested length (e.g. 0.75 s = 45 samples = 9 layers x 5).
+  const samples = Math.max(2, Math.round(settings.trail * SAMPLES_PER_SECOND));
+  const slice = Math.max(1, Math.round(samples / TRAIL_LAYERS));
+  const layers = Math.max(1, Math.round(samples / slice));
+  trails = new TrailSet(settings.count, layers * slice);
+  trailLayers = new TrailLayers({ layers, slice });
+  trailLayers.resize(canvas.width, canvas.height, window.devicePixelRatio || 1);
+  trails.push(lowerBob);
+  trailLayers.rebuild(trails, currentView(), style);
+}
+
+/** Build the pendulums from the current settings and restart at t = 0. */
+function restart(): void {
+  ensemble = makeEnsemble(settings.count, START_THETA1, START_THETA2, settings.spread);
+  style = makeEnsembleStyle(settings.count);
+  E0 = ensembleEnergies(ensemble, params);
+  drift = { max: 0, mean: 0 };
+  stepper.reset();
+  buildTrails();
+}
+
+const hud = new Hud();
+const controls = new Controls({
+  change: (patch) => apply(patch),
+  reset: () => restart(),
+});
+
+/** Change settings: restart, rebuild trails or just carry on, as each change needs. */
+function apply(patch: Partial<Settings>): void {
+  const next = normalize({ ...settings, ...patch });
+  const restartNeeded = needsRestart(settings, next);
+  const trailChanged = next.trail !== settings.trail;
+  settings = next;
+  if (restartNeeded) restart();
+  else if (trailChanged) buildTrails();
+  history.replaceState(null, "", location.pathname + toSearch(settings, location.search) + location.hash);
+  controls.show(settings);
+}
+
+window.addEventListener("keydown", (ev) => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
+  if (ev.key === " ") {
+    ev.preventDefault(); // no page scroll, no clicking a focused button
+    apply({ paused: !settings.paused });
+  } else if (ev.key === "r" || ev.key === "R") {
+    restart();
+  } else if (ev.key === "e" || ev.key === "E") {
+    apply({ method: settings.method === "rk4" ? "euler" : "rk4" });
+  }
+});
 
 const snapshot = (i: number) => ({
   theta1: ensemble.theta1[i],
@@ -83,8 +143,20 @@ const chaos = {
   },
   h: H,
   params,
-  count: COUNT,
-  spread: SPREAD,
+  /** Current settings (count, spread, speed, trail, method, paused). */
+  get settings() {
+    return { ...settings };
+  },
+  get count() {
+    return settings.count;
+  },
+  get spread() {
+    return settings.spread;
+  },
+  /** Integrator in use: "rk4" or "euler". */
+  get method() {
+    return settings.method;
+  },
   /** Pendulum 0 (kept for scripts written against the single-pendulum version). */
   get state() {
     return snapshot(0);
@@ -94,29 +166,28 @@ const chaos = {
   },
   /** Every pendulum's state and energy (built on demand). */
   get pendulums() {
-    return Array.from({ length: COUNT }, (_, i) => ({ ...snapshot(i), energy: pendulumEnergy(ensemble, i, params) }));
+    return Array.from({ length: settings.count }, (_, i) => ({
+      ...snapshot(i),
+      energy: pendulumEnergy(ensemble, i, params),
+    }));
   },
   /** Distance between the lower bobs of the first and last pendulum (the two ends of the fan), metres. */
   get separation() {
     const { x: ax, y: ay } = lowerBob(0);
-    const { x: bx, y: by } = lowerBob(COUNT - 1);
+    const { x: bx, y: by } = lowerBob(settings.count - 1);
     return Math.hypot(ax - bx, ay - by);
   },
-  /** Points currently held per trail. */
+  /** Points currently held per trail (0 when trails are off). */
   get trailPoints() {
-    return trails.length;
-  },
-  /** CPU time spent stepping and drawing the last frame, ms. */
-  get frameMs() {
-    return frameMs;
-  },
-  /** Integrator in use: "rk4" or "euler". */
-  get method() {
-    return method;
+    return trails?.length ?? 0;
   },
   /** Relative energy drift from t = 0: worst pendulum and mean, as of the last frame. */
   get drift() {
     return { ...drift };
+  },
+  /** CPU time spent stepping and drawing the last frame, ms. */
+  get frameMs() {
+    return frameMs;
   },
 };
 declare global {
@@ -126,11 +197,6 @@ declare global {
 }
 window.chaos = chaos;
 
-let cssW = 0;
-let cssH = 0;
-
-const currentView = (): View => makeView(cssW, cssH, params.L1 + params.L2);
-
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
   cssW = window.innerWidth;
@@ -138,63 +204,40 @@ function resize(): void {
   canvas.width = Math.round(cssW * dpr);
   canvas.height = Math.round(cssH * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  trailLayers.resize(canvas.width, canvas.height, dpr);
-  trailLayers.rebuild(trails, currentView(), style);
+  if (trails && trailLayers) {
+    trailLayers.resize(canvas.width, canvas.height, dpr);
+    trailLayers.rebuild(trails, currentView(), style);
+  }
 }
-
-const hud = new Hud();
 
 function render(view: View): void {
   drawBackground(ctx, view);
   drawMount(ctx, view);
-  trailLayers.draw(ctx, view, trails, ensemble, params.L1, params.L2, style);
+  if (trails && trailLayers) trailLayers.draw(ctx, view, trails, ensemble, params.L1, params.L2, style);
   drawEnsemble(ctx, view, ensemble, params.L1, params.L2, style);
   drawPivot(ctx, view);
   drift = energyDrift(ensemble, E0, params);
-  hud.update({ method, drift, t: stepper.time, n: COUNT });
+  hud.update({
+    method: settings.method,
+    drift,
+    t: stepper.time,
+    n: settings.count,
+    speed: settings.speed,
+    paused: settings.paused,
+  });
 }
 
-/** Put every pendulum back at its start, clear the trails and restart sim time at 0. */
-function restart(): void {
-  const fresh = makeEnsemble(COUNT, START_THETA1, START_THETA2, SPREAD);
-  ensemble.theta1.set(fresh.theta1);
-  ensemble.theta2.set(fresh.theta2);
-  ensemble.omega1.set(fresh.omega1);
-  ensemble.omega2.set(fresh.omega2);
-  E0 = ensembleEnergies(ensemble, params);
-  drift = { max: 0, mean: 0 };
-  stepper.reset();
-  trails.clear();
-  trails.push(lowerBob);
-  trailLayers.rebuild(trails, currentView(), style);
-}
-
-/** Switch integrator and restart, so the drift readout measures the new method from t = 0. */
-function setMethod(m: Integrator): void {
-  method = m;
-  const url = new URL(location.href);
-  if (m === "euler") url.searchParams.set("method", "euler");
-  else url.searchParams.delete("method");
-  history.replaceState(null, "", url);
-  restart();
-}
-
-window.addEventListener("keydown", (ev) => {
-  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
-  if (ev.key === "e" || ev.key === "E") setMethod(method === "rk4" ? "euler" : "rk4");
-});
-
-// Sim time comes only from rAF timestamps, so a recording harness that fakes
-// the clock controls the simulation exactly.
+// Sim time comes only from rAF timestamps (scaled by the speed setting), so a
+// recording harness that fakes the clock controls the simulation exactly.
 function frame(timestamp: number): void {
   const t0 = performance.now(); // measurement only; never drives the sim
   const view = currentView();
-  const n = stepper.advance(timestamp);
+  const n = stepper.advance(timestamp, settings.paused ? 0 : settings.speed);
   const firstStep = stepper.steps - n + 1;
   for (let i = 0; i < n; i++) {
-    stepEnsemble(ensemble, H, params, method);
+    stepEnsemble(ensemble, H, params, settings.method);
     // Sample on the global step count, so trails are identical at any frame rate.
-    if ((firstStep + i) % TRAIL_EVERY === 0) {
+    if (trails && trailLayers && (firstStep + i) % TRAIL_EVERY === 0) {
       trails.push(lowerBob);
       trailLayers.addNewest(trails, view, style);
     }
@@ -205,5 +248,7 @@ function frame(timestamp: number): void {
 }
 
 resize();
+restart();
+controls.show(settings);
 window.addEventListener("resize", resize);
 requestAnimationFrame(frame);

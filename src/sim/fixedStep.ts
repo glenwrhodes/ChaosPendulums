@@ -7,7 +7,7 @@ export class FixedStepper {
   /** Total physics steps taken. Sim time = steps * h. */
   steps = 0;
   private last: number | null = null;
-  /** Real time accumulated so far (seconds, after clamping). */
+  /** Sim time owed so far (seconds of real time, clamped, times speed). */
   private elapsed = 0;
 
   /**
@@ -30,15 +30,19 @@ export class FixedStepper {
     this.elapsed = 0;
   }
 
-  /** Feed a rAF timestamp (ms); returns how many steps to run this frame. */
-  advance(timestampMs: number): number {
+  /**
+   * Feed a rAF timestamp (ms); returns how many steps to run this frame.
+   * `speed` scales sim time (0 = paused). The clock keeps tracking timestamps
+   * while paused, so resuming never jumps.
+   */
+  advance(timestampMs: number, speed = 1): number {
     if (this.last === null) {
       this.last = timestampMs;
       return 0;
     }
     const frame = Math.min(Math.max((timestampMs - this.last) / 1000, 0), this.maxFrame);
     this.last = timestampMs;
-    this.elapsed += frame;
+    this.elapsed += frame * Math.max(0, speed);
     // Target computed from total elapsed time (not a running remainder), with a
     // tiny epsilon so 0.1 / (1/600) = 59.999... still counts as 60 steps.
     const target = Math.floor(this.elapsed / this.h + 1e-9);

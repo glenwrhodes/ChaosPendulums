@@ -104,6 +104,131 @@ body {
   color: rgba(159, 179, 200, 0.55);
 }
 
+.panel {
+  left: auto;
+  right: 16px;
+  width: 212px;
+}
+
+.ctl {
+  margin-top: 7px;
+}
+
+.ctl output {
+  font-variant-numeric: tabular-nums;
+  color: #e1f0ff;
+}
+
+.panel input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 2px 0 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.panel input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(90, 170, 230, 0.22);
+}
+
+.panel input[type="range"]::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(90, 170, 230, 0.22);
+}
+
+.panel input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #36f3ff;
+  box-shadow: 0 0 8px rgba(54, 243, 255, 0.8);
+}
+
+.panel input[type="range"]::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 0;
+  border-radius: 50%;
+  background: #36f3ff;
+  box-shadow: 0 0 8px rgba(54, 243, 255, 0.8);
+}
+
+.panel button {
+  font: inherit;
+  font-size: 11px;
+  color: #9fb3c8;
+  background: rgba(90, 170, 230, 0.08);
+  border: 1px solid rgba(90, 170, 230, 0.25);
+  cursor: pointer;
+}
+
+.panel button:hover {
+  color: #e1f0ff;
+  border-color: rgba(54, 243, 255, 0.6);
+}
+
+.seg button {
+  padding: 1px 8px;
+}
+
+.seg button:first-child {
+  border-radius: 3px 0 0 3px;
+}
+
+.seg button:last-child {
+  border-radius: 0 3px 3px 0;
+  border-left: 0;
+}
+
+.seg button.on {
+  color: #36f3ff;
+  border-color: rgba(54, 243, 255, 0.6);
+  text-shadow: 0 0 6px rgba(54, 243, 255, 0.7);
+}
+
+.seg button.on.euler {
+  color: #ff6a3d;
+  border-color: rgba(255, 106, 61, 0.6);
+  text-shadow: 0 0 6px rgba(255, 106, 61, 0.75);
+}
+
+.btns {
+  display: flex;
+  gap: 6px;
+}
+
+.btn {
+  flex: 1;
+  padding: 3px 0;
+  border-radius: 3px;
+}
+
+.btn.on {
+  color: #ffd23d;
+  border-color: rgba(255, 210, 61, 0.6);
+}
+
+.hint {
+  margin-top: 8px;
+  font-size: 10px;
+  color: rgba(159, 179, 200, 0.5);
+}
+
+.hint kbd {
+  font: inherit;
+  padding: 0 3px;
+  border: 1px solid rgba(159, 179, 200, 0.3);
+  border-radius: 3px;
+}
+
 .copyright {
   position: fixed;
   right: 14px;

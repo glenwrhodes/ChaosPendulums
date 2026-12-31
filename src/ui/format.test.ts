@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { driftMeter, formatDrift } from "./format";
+import { driftMeter, formatDrift, formatSci } from "./format";
+
+describe("formatSci", () => {
+  it("drops a trailing .0 and keeps two significant digits otherwise", () => {
+    expect(formatSci(1e-6)).toBe("1 × 10⁻⁶");
+    expect(formatSci(3.2e-7)).toBe("3.2 × 10⁻⁷");
+    expect(formatSci(1e-12)).toBe("1 × 10⁻¹²");
+  });
+});
 
 describe("formatDrift", () => {
   it("shows small drifts in scientific notation with superscripts", () => {

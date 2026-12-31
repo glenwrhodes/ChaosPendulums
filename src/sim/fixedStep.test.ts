@@ -33,6 +33,16 @@ describe("FixedStepper", () => {
     expect(c.advance(1100)).toBe(60); // only the 100 ms since reset
   });
 
+  it("speed scales sim time; speed 0 pauses without a jump on resume", () => {
+    const c = new FixedStepper(1 / 600);
+    c.advance(0);
+    expect(c.advance(100, 0.5)).toBe(30); // 100 ms at half speed
+    expect(c.advance(200, 2)).toBe(120); // 100 ms at double speed
+    expect(c.advance(300, 0)).toBe(0); // paused
+    expect(c.advance(5000, 0)).toBe(0); // still paused for a while
+    expect(c.advance(5100, 1)).toBe(60); // resumes with only the last 100 ms
+  });
+
   it("clamps long gaps and ignores backwards time", () => {
     const c = new FixedStepper(1 / 600, 0.1);
     c.advance(0);

@@ -31,6 +31,18 @@ export function formatDrift(x: number): string {
   return `${mantissa} × 10${sup}`;
 }
 
+/** A power-of-ten-ish quantity: "1 × 10⁻⁶", "3.2 × 10⁻⁷" (up to 2 significant digits). */
+export function formatSci(x: number): string {
+  if (x === 0) return "0";
+  const [m, exp] = x.toExponential(1).split("e");
+  const mantissa = m.endsWith(".0") ? m.slice(0, -2) : m;
+  const sup = String(Number(exp))
+    .split("")
+    .map((c) => SUPERSCRIPT[c])
+    .join("");
+  return `${mantissa} × 10${sup}`;
+}
+
 /**
  * Position of a drift on a log meter from 1e-12 (0) to 1 (1), clamped.
  */

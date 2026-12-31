@@ -7,6 +7,8 @@ export interface HudState {
   drift: EnergyDrift;
   t: number;
   n: number;
+  speed: number;
+  paused: boolean;
 }
 
 /** Meter colour by worst drift: green while tiny, amber, then red. */
@@ -39,7 +41,8 @@ export class Hud {
     this.el.method.classList.toggle("euler", s.method === "euler");
     this.set("max", formatDrift(s.drift.max));
     this.set("mean", formatDrift(s.drift.mean));
-    this.set("t", `${s.t.toFixed(2)} s`);
+    const note = s.paused ? " · paused" : s.speed !== 1 ? ` · ${s.speed}×` : "";
+    this.set("t", `${s.t.toFixed(2)} s${note}`);
     this.set("n", String(s.n));
     const width = `${(driftMeter(s.drift.max) * 100).toFixed(1)}%`;
     if (this.last.bar !== width) {
