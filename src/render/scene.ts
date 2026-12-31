@@ -22,10 +22,14 @@ export const COLORS = {
   bob2: "#ff3ad8",
 };
 
-/** Fit a double pendulum of total reach `reach` metres into the canvas. */
+/**
+ * Fit a double pendulum of total reach `reach` metres into the canvas. The
+ * pivot is centred and the full circle the outer bob can sweep (it flips over
+ * the top) spans 94% of the shorter side.
+ */
 export function makeView(width: number, height: number, reach: number): View {
-  const scale = (Math.min(width, height) * 0.42) / reach;
-  return { width, height, pivotX: width / 2, pivotY: height * 0.46, scale };
+  const scale = (Math.min(width, height) * 0.47) / reach;
+  return { width, height, pivotX: width / 2, pivotY: height / 2, scale };
 }
 
 export function drawBackground(ctx: CanvasRenderingContext2D, v: View): void {
