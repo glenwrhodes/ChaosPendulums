@@ -1,15 +1,24 @@
-import { DEFAULT_PARAMS, type Params } from "./physics/doublePendulum";
-import { makeEnsemble, pendulumEnergy, stepEnsemble, type Ensemble } from "./physics/ensemble";
+import { DEFAULT_PARAMS, type Integrator, type Params } from "./physics/doublePendulum";
+import {
+  energyDrift,
+  ensembleEnergies,
+  makeEnsemble,
+  pendulumEnergy,
+  stepEnsemble,
+  type EnergyDrift,
+  type Ensemble,
+} from "./physics/ensemble";
 import { drawEnsemble, makeEnsembleStyle } from "./render/drawEnsemble";
 import { drawBackground, drawMount, drawPivot, makeView, type View } from "./render/scene";
 import { TrailLayers } from "./render/trailLayers";
 import { FixedStepper } from "./sim/fixedStep";
 import { TrailSet } from "./sim/trailSet";
+import { Hud } from "./ui/hud";
 
 const canvas = document.getElementById("stage") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
 
-/** Physics step: 600 Hz, i.e. 10 RK4 steps per 60 fps frame. */
+/** Physics step: 600 Hz, i.e. 10 steps per 60 fps frame. */
 const H = 1 / 600;
 
 const params: Params = { ...DEFAULT_PARAMS };
@@ -28,6 +37,12 @@ const SPREAD = 1e-6;
 
 const ensemble: Ensemble = makeEnsemble(COUNT, START_THETA1, START_THETA2, SPREAD);
 const style = makeEnsembleStyle(COUNT);
+/** Each pendulum's energy at t = 0: the baseline the drift readout compares against. */
+let E0 = ensembleEnergies(ensemble, params);
+let drift: EnergyDrift = { max: 0, mean: 0 };
+
+/** Integrator: RK4 unless the URL says ?method=euler. Press E to switch (restarts the run). */
+let method: Integrator = new URLSearchParams(location.search).get("method") === "euler" ? "euler" : "rk4";
 
 const bob = { x: 0, y: 0 }; // reused so sampling 300 trails allocates nothing
 function lowerBob(i: number): { x: number; y: number } {
@@ -95,6 +110,14 @@ const chaos = {
   get frameMs() {
     return frameMs;
   },
+  /** Integrator in use: "rk4" or "euler". */
+  get method() {
+    return method;
+  },
+  /** Relative energy drift from t = 0: worst pendulum and mean, as of the last frame. */
+  get drift() {
+    return { ...drift };
+  },
 };
 declare global {
   interface Window {
@@ -119,13 +142,47 @@ function resize(): void {
   trailLayers.rebuild(trails, currentView(), style);
 }
 
+const hud = new Hud();
+
 function render(view: View): void {
   drawBackground(ctx, view);
   drawMount(ctx, view);
   trailLayers.draw(ctx, view, trails, ensemble, params.L1, params.L2, style);
   drawEnsemble(ctx, view, ensemble, params.L1, params.L2, style);
   drawPivot(ctx, view);
+  drift = energyDrift(ensemble, E0, params);
+  hud.update({ method, drift, t: stepper.time, n: COUNT });
 }
+
+/** Put every pendulum back at its start, clear the trails and restart sim time at 0. */
+function restart(): void {
+  const fresh = makeEnsemble(COUNT, START_THETA1, START_THETA2, SPREAD);
+  ensemble.theta1.set(fresh.theta1);
+  ensemble.theta2.set(fresh.theta2);
+  ensemble.omega1.set(fresh.omega1);
+  ensemble.omega2.set(fresh.omega2);
+  E0 = ensembleEnergies(ensemble, params);
+  drift = { max: 0, mean: 0 };
+  stepper.reset();
+  trails.clear();
+  trails.push(lowerBob);
+  trailLayers.rebuild(trails, currentView(), style);
+}
+
+/** Switch integrator and restart, so the drift readout measures the new method from t = 0. */
+function setMethod(m: Integrator): void {
+  method = m;
+  const url = new URL(location.href);
+  if (m === "euler") url.searchParams.set("method", "euler");
+  else url.searchParams.delete("method");
+  history.replaceState(null, "", url);
+  restart();
+}
+
+window.addEventListener("keydown", (ev) => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
+  if (ev.key === "e" || ev.key === "E") setMethod(method === "rk4" ? "euler" : "rk4");
+});
 
 // Sim time comes only from rAF timestamps, so a recording harness that fakes
 // the clock controls the simulation exactly.
@@ -135,7 +192,7 @@ function frame(timestamp: number): void {
   const n = stepper.advance(timestamp);
   const firstStep = stepper.steps - n + 1;
   for (let i = 0; i < n; i++) {
-    stepEnsemble(ensemble, H, params);
+    stepEnsemble(ensemble, H, params, method);
     // Sample on the global step count, so trails are identical at any frame rate.
     if ((firstStep + i) % TRAIL_EVERY === 0) {
       trails.push(lowerBob);

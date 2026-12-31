@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PARAMS as P, derivatives, energy, makeState, rk4Step, type State } from "./doublePendulum";
+import {
+  DEFAULT_PARAMS as P,
+  derivatives,
+  energy,
+  eulerStep,
+  makeState,
+  rk4Step,
+  type State,
+} from "./doublePendulum";
 
 function run(s: State, h: number, T: number): State {
   const n = Math.round(T / h);
@@ -58,6 +66,27 @@ describe("double pendulum", () => {
       widest = Math.max(widest, gap());
     }
     expect(widest).toBeGreaterThan(0.5); // clearly apart by t = 12 s
+  });
+
+  it("an Euler step is s + h * f(s)", () => {
+    const s = makeState(1.9, 2.6, 0.3, -0.4);
+    const d = new Float64Array(4);
+    derivatives(1.9, 2.6, 0.3, -0.4, P, d);
+    const expected = [...s].map((v, i) => v + 0.01 * d[i]);
+    eulerStep(s, 0.01, P);
+    expect([...s]).toEqual(expected);
+  });
+
+  it("over 5 s at h = 1/600, Euler drifts energy by > 5% while RK4 stays < 1e-7", () => {
+    const a = makeState(1.9, 2.6);
+    const b = makeState(1.9, 2.6);
+    const E0 = energy(a, P);
+    for (let i = 0; i < 5 * 600; i++) {
+      rk4Step(a, 1 / 600, P);
+      eulerStep(b, 1 / 600, P);
+    }
+    expect(Math.abs((energy(a, P) - E0) / E0)).toBeLessThan(1e-7);
+    expect(Math.abs((energy(b, P) - E0) / E0)).toBeGreaterThan(0.05);
   });
 
   it("conserves energy to < 1e-6 relative over 20 s of chaotic motion at h = 1/600", () => {

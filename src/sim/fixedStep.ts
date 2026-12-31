@@ -24,6 +24,12 @@ export class FixedStepper {
     return this.steps * this.h;
   }
 
+  /** Restart sim time at 0 from the current moment (the clock keeps running). */
+  reset(): void {
+    this.steps = 0;
+    this.elapsed = 0;
+  }
+
   /** Feed a rAF timestamp (ms); returns how many steps to run this frame. */
   advance(timestampMs: number): number {
     if (this.last === null) {

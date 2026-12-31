@@ -14,6 +14,96 @@ body {
   height: 100vh;
 }
 
+.hud {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  width: 236px;
+  padding: 12px 14px 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #9fb3c8;
+  background: rgba(6, 10, 18, 0.62);
+  border: 1px solid rgba(90, 170, 230, 0.18);
+  border-radius: 6px;
+  backdrop-filter: blur(4px);
+  user-select: none;
+}
+
+.hud-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hud-label {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(159, 179, 200, 0.65);
+}
+
+.hud-gap {
+  margin-top: 8px;
+}
+
+.hud-method {
+  margin-left: auto;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #36f3ff;
+  text-shadow: 0 0 8px rgba(54, 243, 255, 0.7);
+}
+
+.hud-method.euler {
+  color: #ff6a3d;
+  text-shadow: 0 0 8px rgba(255, 106, 61, 0.75);
+}
+
+.hud kbd {
+  font: inherit;
+  font-size: 10px;
+  padding: 0 5px;
+  border: 1px solid rgba(159, 179, 200, 0.35);
+  border-radius: 3px;
+  color: rgba(159, 179, 200, 0.8);
+}
+
+.hud-value {
+  font-variant-numeric: tabular-nums;
+  color: #e1f0ff;
+}
+
+.hud-meter {
+  height: 5px;
+  margin: 3px 0 1px;
+  border-radius: 3px;
+  background: rgba(90, 170, 230, 0.12);
+  overflow: hidden;
+}
+
+.hud-meter-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: #3dff9a;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.hud-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: rgba(159, 179, 200, 0.45);
+  margin-bottom: 2px;
+}
+
+.hud-dim {
+  color: rgba(159, 179, 200, 0.55);
+}
+
 .copyright {
   position: fixed;
   right: 14px;

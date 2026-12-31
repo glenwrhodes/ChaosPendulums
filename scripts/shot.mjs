@@ -37,8 +37,18 @@ try {
       now = Math.round(t * 1000);
       const file = out.replace(/\.png$/, "") + `-t${t}.png`;
       await page.screenshot({ path: file });
-      const c = await page.evaluate(() => window.chaos && { t: window.chaos.t, ...window.chaos.state, E: window.chaos.energy, sep: window.chaos.separation, frameMs: window.chaos.frameMs });
-      const fmt = (o) => Object.entries(o ?? {}).map(([k, v]) => `${k}=${(+v).toFixed(4)}`).join(" ");
+      const c = await page.evaluate(
+        () =>
+          window.chaos && {
+            method: window.chaos.method,
+            t: window.chaos.t,
+            sep: window.chaos.separation,
+            driftMax: window.chaos.drift.max,
+            driftMean: window.chaos.drift.mean,
+          },
+      );
+      const num = (v) => (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(2) : v.toFixed(4));
+      const fmt = (o) => Object.entries(o ?? {}).map(([k, v]) => `${k}=${typeof v === "number" ? num(v) : v}`).join(" ");
       console.log(`saved ${file}  ${fmt(c)}`);
     }
   } else {

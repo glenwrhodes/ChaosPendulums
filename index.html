@@ -12,6 +12,22 @@
   </head>
   <body>
     <canvas id="stage"></canvas>
+    <aside class="hud" id="hud">
+      <div class="hud-row">
+        <span class="hud-label">Integrator</span>
+        <span class="hud-method" id="hud-method">RK4</span>
+        <kbd title="Switch integrator (restarts the run)">E</kbd>
+      </div>
+      <div class="hud-label hud-gap">Energy drift |ΔE / E₀|</div>
+      <div class="hud-row"><span>worst</span><span class="hud-value" id="hud-max">0</span></div>
+      <div class="hud-meter" title="Worst drift, log scale 10⁻¹² … 1">
+        <div class="hud-meter-fill" id="hud-bar"></div>
+      </div>
+      <div class="hud-scale"><span>10⁻¹²</span><span>10⁻⁶</span><span>1</span></div>
+      <div class="hud-row"><span>mean</span><span class="hud-value" id="hud-mean">0</span></div>
+      <div class="hud-row hud-dim"><span>t</span><span id="hud-t">0.00 s</span></div>
+      <div class="hud-row hud-dim"><span>pendulums</span><span id="hud-n">0</span></div>
+    </aside>
     <footer class="copyright">© 2026 Tiny Moosh Games Inc.</footer>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -70,6 +70,23 @@ export function rk4Step(s: State, h: number, p: Params): void {
   }
 }
 
+/**
+ * Advance `s` in place by one explicit (forward) Euler step: s += h * f(s).
+ * The simplest method, first order; on this system it steadily pumps energy in.
+ * Here only for comparison with RK4.
+ */
+export function eulerStep(s: State, h: number, p: Params): void {
+  derivatives(s[0], s[1], s[2], s[3], p, k1);
+  for (let i = 0; i < 4; i++) s[i] += h * k1[i];
+}
+
+export type Integrator = "rk4" | "euler";
+
+export const INTEGRATORS: Record<Integrator, { step: (s: State, h: number, p: Params) => void; label: string }> = {
+  rk4: { step: rk4Step, label: "RK4" },
+  euler: { step: eulerStep, label: "Euler" },
+};
+
 /** Total mechanical energy (kinetic + potential, pivot height = 0). */
 export function energy(s: State, p: Params): number {
   const { m1, m2, L1, L2, g } = p;

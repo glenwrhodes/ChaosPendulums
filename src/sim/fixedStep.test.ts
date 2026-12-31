@@ -24,6 +24,15 @@ describe("FixedStepper", () => {
     expect(a.steps).toBe(b.steps);
   });
 
+  it("reset restarts sim time at 0 without a jump", () => {
+    const c = new FixedStepper(1 / 600);
+    c.advance(0);
+    c.advance(1000);
+    c.reset();
+    expect(c.time).toBe(0);
+    expect(c.advance(1100)).toBe(60); // only the 100 ms since reset
+  });
+
   it("clamps long gaps and ignores backwards time", () => {
     const c = new FixedStepper(1 / 600, 0.1);
     c.advance(0);
