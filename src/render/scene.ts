@@ -113,7 +113,17 @@ export interface PendulumPose {
   L2: number;
 }
 
-export function drawPendulum(ctx: CanvasRenderingContext2D, v: View, p: PendulumPose): void {
+/**
+ * Draw one pendulum additively ("lighter"), so pendulums lying on top of each
+ * other fuse into one brighter shape and only show their own colours once
+ * they separate.
+ */
+export function drawPendulum(
+  ctx: CanvasRenderingContext2D,
+  v: View,
+  p: PendulumPose,
+  lowerColor: string = COLORS.bob2,
+): void {
   const b = bobPositions(p.theta1, p.theta2, p.L1, p.L2);
   const x1 = v.pivotX + b.x1 * v.scale;
   const y1 = v.pivotY + b.y1 * v.scale;
@@ -121,6 +131,7 @@ export function drawPendulum(ctx: CanvasRenderingContext2D, v: View, p: Pendulum
   const y2 = v.pivotY + b.y2 * v.scale;
 
   ctx.save();
+  ctx.globalCompositeOperation = "lighter";
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -137,10 +148,12 @@ export function drawPendulum(ctx: CanvasRenderingContext2D, v: View, p: Pendulum
 
   const r = Math.max(6, v.scale * 0.05);
   drawBob(ctx, x1, y1, r, COLORS.bob1);
-  drawBob(ctx, x2, y2, r, COLORS.bob2);
+  drawBob(ctx, x2, y2, r, lowerColor);
   ctx.restore();
+}
 
-  // Pivot pin on top of everything.
+/** Pivot pin, drawn once on top of all pendulums. */
+export function drawPivot(ctx: CanvasRenderingContext2D, v: View): void {
   ctx.beginPath();
   ctx.arc(v.pivotX, v.pivotY, 4.5, 0, Math.PI * 2);
   ctx.fillStyle = "#0b1220";

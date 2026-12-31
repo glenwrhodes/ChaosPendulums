@@ -41,6 +41,25 @@ describe("double pendulum", () => {
     expect(ratio).toBeLessThan(19);
   });
 
+  it("identical starts stay bit-identical; a 1e-6 rad nudge stays tiny, then blows up (chaos)", () => {
+    const a = makeState(1.9, 2.6);
+    const same = makeState(1.9, 2.6);
+    const nudged = makeState(1.9 + 1e-6, 2.6);
+    const gap = () => Math.hypot(a[0] - nudged[0], a[1] - nudged[1]);
+    const step = () => [a, same, nudged].forEach((s) => rk4Step(s, 1 / 600, P));
+
+    for (let i = 0; i < 4 * 600; i++) step();
+    expect([...same]).toEqual([...a]);
+    expect(gap()).toBeLessThan(1e-3); // still moving as one at t = 4 s
+
+    let widest = 0;
+    for (let i = 0; i < 8 * 600; i++) {
+      step();
+      widest = Math.max(widest, gap());
+    }
+    expect(widest).toBeGreaterThan(0.5); // clearly apart by t = 12 s
+  });
+
   it("conserves energy to < 1e-6 relative over 20 s of chaotic motion at h = 1/600", () => {
     const s = makeState(1.9, 2.6);
     const E0 = energy(s, P);
