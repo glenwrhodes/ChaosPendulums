@@ -23,6 +23,7 @@ export class SpreadGraph {
   private readonly rate = document.getElementById("graph-rate")!;
   private w = 0;
   private h = 0;
+  private px = 0;
 
   setVisible(on: boolean): void {
     this.panel.hidden = !on;
@@ -32,16 +33,20 @@ export class SpreadGraph {
     return !this.panel.hidden;
   }
 
+  /** Size the backing store for the canvas's on-screen size, including the panel's CSS scale. */
   private fit(): void {
-    const dpr = window.devicePixelRatio || 1;
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
-    if (w === this.w && h === this.h && this.canvas.width === Math.round(w * dpr)) return;
+    const shown = this.canvas.getBoundingClientRect().width; // after transform: scale(--ui)
+    const k = (window.devicePixelRatio || 1) * (w > 0 && shown > 0 ? shown / w : 1);
+    const px = Math.round(w * k);
+    if (w === this.w && h === this.h && px === this.px) return;
     this.w = w;
     this.h = h;
-    this.canvas.width = Math.round(w * dpr);
-    this.canvas.height = Math.round(h * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.px = px;
+    this.canvas.width = px;
+    this.canvas.height = Math.round(h * k);
+    this.ctx.setTransform(k, 0, 0, k, 0, 0);
   }
 
   draw(s: Series, t: number, growth: GrowthFit | null, color: string): void {
@@ -49,7 +54,7 @@ export class SpreadGraph {
     this.fit();
     const { ctx, w, h } = this;
     const L = 30; // room for y labels
-    const R = 6;
+    const R = 12; // room for the last time label
     const T = 6;
     const B = 15; // room for x labels
     const pw = w - L - R;

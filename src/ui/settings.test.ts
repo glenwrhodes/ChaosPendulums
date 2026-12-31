@@ -7,7 +7,7 @@ describe("settings", () => {
   });
 
   it("reads every URL parameter", () => {
-    expect(parseSettings("?n=100&spread=1e-4&speed=0.5&trail=1&method=euler&paused=1&graph=1")).toEqual({
+    expect(parseSettings("?n=100&spread=1e-4&speed=0.5&trail=1&method=euler&paused=1&graph=1&clean=1")).toEqual({
       count: 100,
       spread: 1e-4,
       speed: 0.5,
@@ -15,6 +15,7 @@ describe("settings", () => {
       method: "euler",
       paused: true,
       graph: true,
+      clean: true,
     });
   });
 
@@ -41,7 +42,9 @@ describe("settings", () => {
   });
 
   it("only count, spread and method changes need a restart", () => {
-    expect(needsRestart(DEFAULTS, { ...DEFAULTS, speed: 2, trail: 1, paused: true, graph: true })).toBe(false);
+    expect(
+      needsRestart(DEFAULTS, { ...DEFAULTS, speed: 2, trail: 1, paused: true, graph: true, clean: true }),
+    ).toBe(false);
     expect(needsRestart(DEFAULTS, { ...DEFAULTS, count: 10 })).toBe(true);
     expect(needsRestart(DEFAULTS, { ...DEFAULTS, spread: 1e-3 })).toBe(true);
     expect(needsRestart(DEFAULTS, { ...DEFAULTS, method: "euler" })).toBe(true);

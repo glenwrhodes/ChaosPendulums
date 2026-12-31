@@ -14,6 +14,8 @@ export interface Settings {
   paused: boolean;
   /** Show the fan-width graph. */
   graph: boolean;
+  /** Clean view for recording: every panel and the cursor hidden. */
+  clean: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -24,6 +26,7 @@ export const DEFAULTS: Settings = {
   method: "rk4",
   paused: false,
   graph: false,
+  clean: false,
 };
 
 export const LIMITS = {
@@ -42,6 +45,7 @@ const KEYS: Record<keyof Settings, string> = {
   method: "method",
   paused: "paused",
   graph: "graph",
+  clean: "clean",
 };
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -57,6 +61,7 @@ export function normalize(s: Partial<Settings>): Settings {
     method: s.method === "euler" ? "euler" : "rk4",
     paused: s.paused === true,
     graph: s.graph === true,
+    clean: s.clean === true,
   };
 }
 
@@ -76,6 +81,7 @@ export function parseSettings(search: string): Settings {
     method: q.get(KEYS.method) === "euler" ? "euler" : "rk4",
     paused: flag("paused"),
     graph: flag("graph"),
+    clean: flag("clean"),
   });
 }
 

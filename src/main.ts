@@ -17,6 +17,7 @@ import { fitGrowth, Series, type GrowthFit } from "./sim/series";
 import { TrailSet } from "./sim/trailSet";
 import { Controls } from "./ui/controls";
 import { Hud } from "./ui/hud";
+import { uiScale } from "./ui/layout";
 import { SpreadGraph } from "./ui/spreadGraph";
 import { needsRestart, normalize, parseSettings, toSearch, type Settings } from "./ui/settings";
 
@@ -131,8 +132,14 @@ function apply(patch: Partial<Settings>): void {
   if (restartNeeded) restart();
   else if (trailChanged) buildTrails();
   history.replaceState(null, "", location.pathname + toSearch(settings, location.search) + location.hash);
+  showPanels();
+}
+
+/** Reflect the settings in the panels and the clean (recording) view. */
+function showPanels(): void {
   controls.show(settings);
   graph.setVisible(settings.graph);
+  document.body.classList.toggle("clean", settings.clean);
 }
 
 window.addEventListener("keydown", (ev) => {
@@ -146,6 +153,8 @@ window.addEventListener("keydown", (ev) => {
     apply({ method: settings.method === "rk4" ? "euler" : "rk4" });
   } else if (ev.key === "g" || ev.key === "G") {
     apply({ graph: !settings.graph });
+  } else if (ev.key === "h" || ev.key === "H") {
+    apply({ clean: !settings.clean });
   }
 });
 
@@ -237,6 +246,7 @@ function resize(): void {
   canvas.width = Math.round(cssW * dpr);
   canvas.height = Math.round(cssH * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  document.documentElement.style.setProperty("--ui", String(uiScale(cssW, cssH)));
   if (trails && trailLayers) {
     trailLayers.resize(canvas.width, canvas.height, dpr);
     trailLayers.rebuild(trails, currentView(), style);
@@ -284,7 +294,6 @@ function frame(timestamp: number): void {
 
 resize();
 restart();
-controls.show(settings);
-graph.setVisible(settings.graph);
+showPanels();
 window.addEventListener("resize", resize);
 requestAnimationFrame(frame);
