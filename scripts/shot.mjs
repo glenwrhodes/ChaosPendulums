@@ -44,7 +44,8 @@ try {
             t: window.chaos.t,
             sep: window.chaos.separation,
             driftMax: window.chaos.drift.max,
-            driftMean: window.chaos.drift.mean,
+            fanWidth: window.chaos.fanWidth,
+            growthRate: window.chaos.growthRate ?? "n/a",
           },
       );
       const num = (v) => (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(2) : v.toFixed(4));

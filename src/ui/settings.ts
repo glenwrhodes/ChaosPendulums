@@ -12,6 +12,8 @@ export interface Settings {
   trail: number;
   method: Integrator;
   paused: boolean;
+  /** Show the fan-width graph. */
+  graph: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -21,6 +23,7 @@ export const DEFAULTS: Settings = {
   trail: 2.5,
   method: "rk4",
   paused: false,
+  graph: false,
 };
 
 export const LIMITS = {
@@ -38,6 +41,7 @@ const KEYS: Record<keyof Settings, string> = {
   trail: "trail",
   method: "method",
   paused: "paused",
+  graph: "graph",
 };
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -52,6 +56,7 @@ export function normalize(s: Partial<Settings>): Settings {
     trail: clamp(num(s.trail, DEFAULTS.trail), LIMITS.trail.min, LIMITS.trail.max),
     method: s.method === "euler" ? "euler" : "rk4",
     paused: s.paused === true,
+    graph: s.graph === true,
   };
 }
 
@@ -62,14 +67,15 @@ export function parseSettings(search: string): Settings {
     const raw = q.get(KEYS[k]);
     return raw === null || raw.trim() === "" ? undefined : Number(raw);
   };
-  const paused = q.get(KEYS.paused);
+  const flag = (k: keyof Settings) => q.get(KEYS[k]) === "1" || q.get(KEYS[k]) === "true";
   return normalize({
     count: num("count"),
     spread: num("spread"),
     speed: num("speed"),
     trail: num("trail"),
     method: q.get(KEYS.method) === "euler" ? "euler" : "rk4",
-    paused: paused === "1" || paused === "true",
+    paused: flag("paused"),
+    graph: flag("graph"),
   });
 }
 
@@ -81,7 +87,7 @@ export function toSearch(s: Settings, existing = ""): string {
   const q = new URLSearchParams(existing);
   (Object.keys(KEYS) as (keyof Settings)[]).forEach((k) => {
     if (s[k] === DEFAULTS[k]) q.delete(KEYS[k]);
-    else q.set(KEYS[k], k === "paused" ? "1" : String(s[k]));
+    else q.set(KEYS[k], typeof s[k] === "boolean" ? "1" : String(s[k]));
   });
   const str = q.toString();
   return str ? `?${str}` : "";

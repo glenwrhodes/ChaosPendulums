@@ -42,6 +42,7 @@ export class Controls {
   private readonly btnEuler = this.$<HTMLButtonElement>("btn-euler");
   private readonly btnPause = this.$<HTMLButtonElement>("btn-pause");
   private readonly btnReset = this.$<HTMLButtonElement>("btn-reset");
+  private readonly btnGraph = this.$<HTMLButtonElement>("btn-graph");
 
   constructor(private readonly on: ControlHandlers) {
     const slider = (
@@ -90,13 +91,17 @@ export class Controls {
     click(this.btnEuler, () => this.on.change({ method: "euler" }));
     click(this.btnPause, () => this.on.change({ paused: !this.paused }));
     click(this.btnReset, () => this.on.reset());
+    click(this.btnGraph, () => this.on.change({ graph: !this.graph }));
   }
 
   private paused = false;
+  private graph = false;
 
   /** Reflect the current settings in every control. */
   show(s: Settings): void {
     this.paused = s.paused;
+    this.graph = s.graph;
+    this.btnGraph.classList.toggle("on", s.graph);
     this.inCount.value = String(s.count);
     this.out.count.textContent = String(s.count);
     this.inSpread.value = String(Math.round(Math.log10(s.spread)));

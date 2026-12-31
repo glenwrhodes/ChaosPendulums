@@ -55,8 +55,20 @@
       <div class="ctl btns">
         <button type="button" id="btn-pause" class="btn">Pause</button>
         <button type="button" id="btn-reset" class="btn">Reset</button>
+        <button type="button" id="btn-graph" class="btn">Graph</button>
       </div>
-      <div class="hint"><kbd>Space</kbd> pause · <kbd>R</kbd> reset · <kbd>E</kbd> method</div>
+      <div class="hint">
+        <div><kbd>Space</kbd> pause · <kbd>R</kbd> reset</div>
+        <div><kbd>E</kbd> method · <kbd>G</kbd> graph</div>
+      </div>
+    </aside>
+    <aside class="hud graph" id="graph" hidden>
+      <div class="hud-row">
+        <span class="hud-label">Fan width</span><span class="hud-value" id="graph-now">0</span>
+      </div>
+      <canvas id="graph-canvas"></canvas>
+      <div class="hud-dim graph-caption">RMS spread of lower-arm angles (rad, log)</div>
+      <div class="hud-row"><span>growth</span><span class="hud-value" id="graph-rate">measuring…</span></div>
     </aside>
     <footer class="copyright">© 2026 Tiny Moosh Games Inc.</footer>
     <script type="module" src="/src/main.ts"></script>

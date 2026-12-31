@@ -7,13 +7,14 @@ describe("settings", () => {
   });
 
   it("reads every URL parameter", () => {
-    expect(parseSettings("?n=100&spread=1e-4&speed=0.5&trail=1&method=euler&paused=1")).toEqual({
+    expect(parseSettings("?n=100&spread=1e-4&speed=0.5&trail=1&method=euler&paused=1&graph=1")).toEqual({
       count: 100,
       spread: 1e-4,
       speed: 0.5,
       trail: 1,
       method: "euler",
       paused: true,
+      graph: true,
     });
   });
 
@@ -29,9 +30,9 @@ describe("settings", () => {
 
   it("writes only non-default values and round-trips", () => {
     expect(toSearch(DEFAULTS)).toBe("");
-    const s = { ...DEFAULTS, count: 50, trail: 0, paused: true };
+    const s = { ...DEFAULTS, count: 50, trail: 0, paused: true, graph: true };
     const q = toSearch(s);
-    expect(q).toBe("?n=50&trail=0&paused=1");
+    expect(q).toBe("?n=50&trail=0&paused=1&graph=1");
     expect(parseSettings(q)).toEqual(s);
   });
 
@@ -40,7 +41,7 @@ describe("settings", () => {
   });
 
   it("only count, spread and method changes need a restart", () => {
-    expect(needsRestart(DEFAULTS, { ...DEFAULTS, speed: 2, trail: 1, paused: true })).toBe(false);
+    expect(needsRestart(DEFAULTS, { ...DEFAULTS, speed: 2, trail: 1, paused: true, graph: true })).toBe(false);
     expect(needsRestart(DEFAULTS, { ...DEFAULTS, count: 10 })).toBe(true);
     expect(needsRestart(DEFAULTS, { ...DEFAULTS, spread: 1e-3 })).toBe(true);
     expect(needsRestart(DEFAULTS, { ...DEFAULTS, method: "euler" })).toBe(true);

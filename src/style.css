@@ -229,6 +229,28 @@ body {
   border-radius: 3px;
 }
 
+.graph {
+  top: auto;
+  bottom: 16px;
+  width: 268px;
+}
+
+.graph[hidden] {
+  display: none;
+}
+
+#graph-canvas {
+  display: block;
+  width: 268px;
+  height: 140px;
+  margin: 4px 0 2px;
+}
+
+.graph-caption {
+  font-size: 10px;
+  margin-bottom: 2px;
+}
+
 .copyright {
   position: fixed;
   right: 14px;

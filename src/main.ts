@@ -8,13 +8,16 @@ import {
   type EnergyDrift,
   type Ensemble,
 } from "./physics/ensemble";
+import { angleSpread } from "./physics/spread";
 import { drawEnsemble, makeEnsembleStyle, type EnsembleStyle } from "./render/drawEnsemble";
 import { drawBackground, drawMount, drawPivot, makeView, type View } from "./render/scene";
 import { TrailLayers } from "./render/trailLayers";
 import { FixedStepper } from "./sim/fixedStep";
+import { fitGrowth, Series, type GrowthFit } from "./sim/series";
 import { TrailSet } from "./sim/trailSet";
 import { Controls } from "./ui/controls";
 import { Hud } from "./ui/hud";
+import { SpreadGraph } from "./ui/spreadGraph";
 import { needsRestart, normalize, parseSettings, toSearch, type Settings } from "./ui/settings";
 
 const canvas = document.getElementById("stage") as HTMLCanvasElement;
@@ -40,6 +43,22 @@ const START_THETA2 = 2.6;
 const TRAIL_EVERY = 10;
 const TRAIL_LAYERS = 10;
 const SAMPLES_PER_SECOND = 1 / (H * TRAIL_EVERY);
+
+/**
+ * Fan width: RMS spread of the lower-arm angles, sampled every SPREAD_EVERY
+ * physics steps (0.1 sim s) for the graph. The exponential stretch is fitted
+ * between FIT_LO and FIT_HI radians, below where the fan saturates.
+ */
+const SPREAD_EVERY = 60;
+const FIT_LO = 1e-6;
+const FIT_HI = 0.1;
+const fanWidth = new Series(600); // 60 s of history
+let growth: GrowthFit | null = null;
+
+function sampleFanWidth(): void {
+  fanWidth.push(stepper.time, angleSpread(ensemble.theta2));
+  growth = fitGrowth(fanWidth, FIT_LO, FIT_HI);
+}
 
 /** Current settings: from the URL at load, then from the panel and keys. */
 let settings: Settings = parseSettings(location.search);
@@ -92,9 +111,12 @@ function restart(): void {
   drift = { max: 0, mean: 0 };
   stepper.reset();
   buildTrails();
+  fanWidth.clear();
+  sampleFanWidth();
 }
 
 const hud = new Hud();
+const graph = new SpreadGraph();
 const controls = new Controls({
   change: (patch) => apply(patch),
   reset: () => restart(),
@@ -110,6 +132,7 @@ function apply(patch: Partial<Settings>): void {
   else if (trailChanged) buildTrails();
   history.replaceState(null, "", location.pathname + toSearch(settings, location.search) + location.hash);
   controls.show(settings);
+  graph.setVisible(settings.graph);
 }
 
 window.addEventListener("keydown", (ev) => {
@@ -121,6 +144,8 @@ window.addEventListener("keydown", (ev) => {
     restart();
   } else if (ev.key === "e" || ev.key === "E") {
     apply({ method: settings.method === "rk4" ? "euler" : "rk4" });
+  } else if (ev.key === "g" || ev.key === "G") {
+    apply({ graph: !settings.graph });
   }
 });
 
@@ -185,6 +210,14 @@ const chaos = {
   get drift() {
     return { ...drift };
   },
+  /** Latest fan width: RMS spread of the lower-arm angles, radians (sampled every 0.1 sim s). */
+  get fanWidth() {
+    return fanWidth.length ? fanWidth.y[fanWidth.length - 1] : 0;
+  },
+  /** Fitted exponential growth rate of the fan width, per second (null until enough data). */
+  get growthRate() {
+    return growth ? growth.rate : null;
+  },
   /** CPU time spent stepping and drawing the last frame, ms. */
   get frameMs() {
     return frameMs;
@@ -225,6 +258,7 @@ function render(view: View): void {
     speed: settings.speed,
     paused: settings.paused,
   });
+  graph.draw(fanWidth, stepper.time, growth, settings.method === "euler" ? "#ff6a3d" : "#36f3ff");
 }
 
 // Sim time comes only from rAF timestamps (scaled by the speed setting), so a
@@ -241,6 +275,7 @@ function frame(timestamp: number): void {
       trails.push(lowerBob);
       trailLayers.addNewest(trails, view, style);
     }
+    if ((firstStep + i) % SPREAD_EVERY === 0) sampleFanWidth();
   }
   render(view);
   frameMs = performance.now() - t0;
@@ -250,5 +285,6 @@ function frame(timestamp: number): void {
 resize();
 restart();
 controls.show(settings);
+graph.setVisible(settings.graph);
 window.addEventListener("resize", resize);
 requestAnimationFrame(frame);
