@@ -1,0 +1,26 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #04060b;
+  color: #9fb3c8;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+#stage {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+.copyright {
+  position: fixed;
+  right: 14px;
+  bottom: 10px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: rgba(159, 179, 200, 0.4);
+  pointer-events: none;
+  user-select: none;
+}
