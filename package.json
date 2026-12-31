@@ -5,9 +5,14 @@
   "description": "Double pendulum chaos: hundreds of near-identical starts with neon trails.",
   "author": "Tiny Moosh Games Inc.",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
+    "prestart": "npm install --no-audit --no-fund --loglevel=error",
     "start": "vite",
     "dev": "vite",
+    "typecheck": "tsc --noEmit",
     "build": "tsc && vite build",
     "test": "vitest run",
     "shot": "node scripts/shot.mjs",
