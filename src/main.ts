@@ -1,8 +1,10 @@
 import { DEFAULT_PARAMS, type Params } from "./physics/doublePendulum";
 import { makeEnsemble, pendulumEnergy, stepEnsemble, type Ensemble } from "./physics/ensemble";
 import { drawEnsemble, makeEnsembleStyle } from "./render/drawEnsemble";
-import { drawBackground, drawMount, drawPivot, makeView } from "./render/scene";
+import { drawBackground, drawMount, drawPivot, makeView, type View } from "./render/scene";
+import { TrailLayers } from "./render/trailLayers";
 import { FixedStepper } from "./sim/fixedStep";
+import { TrailSet } from "./sim/trailSet";
 
 const canvas = document.getElementById("stage") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
@@ -27,13 +29,25 @@ const SPREAD = 1e-6;
 const ensemble: Ensemble = makeEnsemble(COUNT, START_THETA1, START_THETA2, SPREAD);
 const style = makeEnsembleStyle(COUNT);
 
+const bob = { x: 0, y: 0 }; // reused so sampling 300 trails allocates nothing
 function lowerBob(i: number): { x: number; y: number } {
   const { theta1: t1, theta2: t2 } = ensemble;
-  return {
-    x: params.L1 * Math.sin(t1[i]) + params.L2 * Math.sin(t2[i]),
-    y: params.L1 * Math.cos(t1[i]) + params.L2 * Math.cos(t2[i]),
-  };
+  bob.x = params.L1 * Math.sin(t1[i]) + params.L2 * Math.sin(t2[i]);
+  bob.y = params.L1 * Math.cos(t1[i]) + params.L2 * Math.cos(t2[i]);
+  return bob;
 }
+
+/**
+ * Trails: every lower bob sampled every TRAIL_EVERY physics steps (60 Hz),
+ * drawn incrementally into TRAIL_LAYERS layers of TRAIL_SLICE samples each:
+ * 10 x 15 samples = 2.5 s of trail, fading in 0.25 s slices.
+ */
+const TRAIL_EVERY = 10;
+const TRAIL_LAYERS = 10;
+const TRAIL_SLICE = 15;
+const trails = new TrailSet(COUNT, TRAIL_LAYERS * TRAIL_SLICE);
+const trailLayers = new TrailLayers({ layers: TRAIL_LAYERS, slice: TRAIL_SLICE });
+trails.push(lowerBob);
 
 const snapshot = (i: number) => ({
   theta1: ensemble.theta1[i],
@@ -69,9 +83,13 @@ const chaos = {
   },
   /** Distance between the lower bobs of the first and last pendulum (the two ends of the fan), metres. */
   get separation() {
-    const a = lowerBob(0);
-    const b = lowerBob(COUNT - 1);
-    return Math.hypot(a.x - b.x, a.y - b.y);
+    const { x: ax, y: ay } = lowerBob(0);
+    const { x: bx, y: by } = lowerBob(COUNT - 1);
+    return Math.hypot(ax - bx, ay - by);
+  },
+  /** Points currently held per trail. */
+  get trailPoints() {
+    return trails.length;
   },
   /** CPU time spent stepping and drawing the last frame, ms. */
   get frameMs() {
@@ -88,6 +106,8 @@ window.chaos = chaos;
 let cssW = 0;
 let cssH = 0;
 
+const currentView = (): View => makeView(cssW, cssH, params.L1 + params.L2);
+
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
   cssW = window.innerWidth;
@@ -95,12 +115,14 @@ function resize(): void {
   canvas.width = Math.round(cssW * dpr);
   canvas.height = Math.round(cssH * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  trailLayers.resize(canvas.width, canvas.height, dpr);
+  trailLayers.rebuild(trails, currentView(), style);
 }
 
-function render(): void {
-  const view = makeView(cssW, cssH, params.L1 + params.L2);
+function render(view: View): void {
   drawBackground(ctx, view);
   drawMount(ctx, view);
+  trailLayers.draw(ctx, view, trails, ensemble, params.L1, params.L2, style);
   drawEnsemble(ctx, view, ensemble, params.L1, params.L2, style);
   drawPivot(ctx, view);
 }
@@ -109,9 +131,18 @@ function render(): void {
 // the clock controls the simulation exactly.
 function frame(timestamp: number): void {
   const t0 = performance.now(); // measurement only; never drives the sim
+  const view = currentView();
   const n = stepper.advance(timestamp);
-  for (let i = 0; i < n; i++) stepEnsemble(ensemble, H, params);
-  render();
+  const firstStep = stepper.steps - n + 1;
+  for (let i = 0; i < n; i++) {
+    stepEnsemble(ensemble, H, params);
+    // Sample on the global step count, so trails are identical at any frame rate.
+    if ((firstStep + i) % TRAIL_EVERY === 0) {
+      trails.push(lowerBob);
+      trailLayers.addNewest(trails, view, style);
+    }
+  }
+  render(view);
   frameMs = performance.now() - t0;
   requestAnimationFrame(frame);
 }

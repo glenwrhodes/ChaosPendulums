@@ -10,7 +10,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "test": "vitest run",
-    "shot": "node scripts/shot.mjs"
+    "shot": "node scripts/shot.mjs",
+    "perf": "node scripts/perf.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.66.1",
