@@ -37,7 +37,7 @@ try {
       now = Math.round(t * 1000);
       const file = out.replace(/\.png$/, "") + `-t${t}.png`;
       await page.screenshot({ path: file });
-      const c = await page.evaluate(() => window.chaos && { t: window.chaos.t, ...window.chaos.state, E: window.chaos.energy });
+      const c = await page.evaluate(() => window.chaos && { t: window.chaos.t, ...window.chaos.state, E: window.chaos.energy, trail: window.chaos.trailPoints });
       const fmt = (o) => Object.entries(o ?? {}).map(([k, v]) => `${k}=${(+v).toFixed(4)}`).join(" ");
       console.log(`saved ${file}  ${fmt(c)}`);
     }
